@@ -1,0 +1,9 @@
+/// The HTTP status classes defined for codes 100 through 599. Other three-digit codes
+/// from 600 through 999 are accepted by http::StatusCode and belong to Other.
+pub enum Class { Informational, Success, Redirection, ClientError, ServerError, Other }
+/// Classify any u16 accepted by Rust http::StatusCode::from_u16.
+pub fn class(code: u16) -> Option<Class>;
+/// Parse exactly three ASCII digits at a bounded input range, with a nonzero first digit.
+pub fn read(data: &[u8], start: usize, end: usize) -> Option<u16>;
+/// Encode a valid numeric status into its canonical three ASCII digits.
+pub fn digits(code: u16) -> Option<[u8; 3]>;

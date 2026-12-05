@@ -1,0 +1,53 @@
+pub fn name_byte(b: u8) -> Option<u8> {
+    if b >= 65 && b <= 90 { return Some(b + 32); }
+    if (b >= 97 && b <= 122) || (b >= 48 && b <= 57) { return Some(b); }
+    if b == 33 || (b >= 35 && b <= 39) || b == 42 || b == 43 || b == 45 || b == 46
+        || b == 94 || b == 95 || b == 96 || b == 124 || b == 126 { return Some(b); }
+    None
+}
+
+pub fn normalize_name(data: &[u8], start: usize, end: usize, out: &mut [u8]) -> Option<usize> {
+    if start >= end || end > data.len() || end - start > 65535 || end - start > out.len() { return None; }
+    let mut i = start;
+    while i < end decreases end - i {
+        if name_byte(data[i]) == None { return None; }
+        i += 1;
+    }
+    i = start;
+    while i < end decreases end - i {
+        let b = data[i];
+        out[i - start] = if b >= 65 && b <= 90 { b + 32 } else { b };
+        i += 1;
+    }
+    Some(end - start)
+}
+
+pub fn value(data: &[u8], start: usize, end: usize) -> ValueKind {
+    if start > end || end > data.len() { return ValueKind::Invalid; }
+    let mut kind = ValueKind::Text;
+    let mut i = start;
+    while i < end decreases end - i {
+        let b = data[i];
+        if (b < 32 && b != 9) || b == 127 { return ValueKind::Invalid; }
+        if b >= 128 { kind = ValueKind::Opaque; }
+        i += 1;
+    }
+    kind
+}
+
+#[test]
+fn normalized_names_and_opaque_values() {
+    let bytes = [88u8, 45, 90, 13, 255];
+    let mut output = [0u8; 3];
+    let valid = normalize_name(&bytes, 0, 3, &mut output);
+    let bad = normalize_name(&bytes, 1, 4, &mut output);
+    let too_long = normalize_name(&bytes, 0, 4, &mut output);
+    let empty_name = normalize_name(&bytes, 0, 0, &mut output);
+    let opaque = value(&bytes, 4, 5);
+    let bad_value = value(&bytes, 3, 5);
+    let empty_value = value(&bytes, 0, 0);
+    let upper = name_byte(65);
+    assert valid == Some(3usize) && output == [120u8, 45, 122] && bad == None && too_long == None;
+    assert empty_name == None && upper == Some(97u8) && empty_value == ValueKind::Text;
+    assert opaque == ValueKind::Opaque && bad_value == ValueKind::Invalid;
+}

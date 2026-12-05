@@ -1,0 +1,36 @@
+pub fn class(code: u16) -> Option<Class> {
+    if code < 100 || code > 999 { return None; }
+    Some(match code / 100 {
+        1 => Class::Informational, 2 => Class::Success, 3 => Class::Redirection,
+        4 => Class::ClientError, 5 => Class::ServerError, _ => Class::Other,
+    })
+}
+
+pub fn read(data: &[u8], start: usize, end: usize) -> Option<u16> {
+    if start > end || end > data.len() || end - start != 3 { return None; }
+    let a = data[start];
+    let b = data[start + 1];
+    let c = data[start + 2];
+    if a < 49 || a > 57 || b < 48 || b > 57 || c < 48 || c > 57 { return None; }
+    Some(((a - 48) as u16) * 100 + ((b - 48) as u16) * 10 + (c - 48) as u16)
+}
+
+pub fn digits(code: u16) -> Option<[u8; 3]> {
+    if code < 100 || code > 999 { return None; }
+    Some([48u8 + (code / 100) as u8, 48u8 + ((code / 10) % 10) as u8, 48u8 + (code % 10) as u8])
+}
+
+#[test]
+fn numeric_and_wire_status_ranges_agree() {
+    let wire = b"x099x700x";
+    let bad = read(&wire, 1, 4);
+    let good = read(&wire, 5, 8);
+    let reversed = read(&wire, 8, 5);
+    let truncated = read(&wire, 8, 11);
+    let text = digits(700);
+    let zero = class(99);
+    let last = class(999);
+    let too_large = digits(1000);
+    assert bad == None && good == Some(700u16) && reversed == None && truncated == None;
+    assert text == Some([55u8, 48, 48]) && zero == None && last == Some(Class::Other) && too_large == None;
+}

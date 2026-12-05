@@ -1,0 +1,79 @@
+use http_status::Class;
+use http_field::ValueKind;
+
+fn observation(code: u16) -> u64 {
+    let group: u64 = match http_status::class(code) {
+        Some(c) => match c {
+            Class::Informational => 1, Class::Success => 2,
+            Class::Redirection => 3, Class::ClientError => 4,
+            Class::ServerError => 5, Class::Other => 6,
+        },
+        None => { return 0; }
+    };
+    let bytes = match http_status::digits(code) { Some(v) => v, None => { return 0; } };
+    group * 1000000 + (bytes[0] as u64)*10000 + (bytes[1] as u64)*100 + bytes[2] as u64
+}
+
+fn main() uses io {
+    let mut code: u32 = 0;
+    while code <= 65535 decreases 65536 - code {
+        print_uint(observation(code as u16)); println();
+        code += 1;
+    }
+    let mut slot: usize = 0;
+    while slot < 3 decreases 3 - slot {
+        let mut b: u16 = 0;
+        while b < 256 decreases 256 - b {
+            let mut data = [52u8, 48, 55];
+            data[slot] = b as u8;
+            let parsed = http_status::read(&data, 0, 3);
+            let n: u64 = match parsed { Some(v) => observation(v), None => 0 };
+            print_uint(n); println();
+            b += 1;
+        }
+        slot += 1;
+    }
+    let mut b: u16 = 0;
+    while b < 256 decreases 256 - b {
+        let name = [b as u8];
+        let mut out = [0u8; 1];
+        let size = http_field::normalize_name(&name, 0, 1, &mut out);
+        let data = [97u8, b as u8, 122];
+        let kind: u64 = match http_field::value(&data, 0, 3) {
+            ValueKind::Invalid => 0, ValueKind::Text => 1,
+            ValueKind::Opaque => 2,
+        };
+        print_uint((out[0] as u64)*10 + kind); println();
+        b += 1;
+    }
+    let mode = read_byte();
+    if mode == Some(78u8) {
+        size_cases(&mut scratch_bytes(65536), &mut scratch_bytes(65536));
+    } else {
+        let mut data = [0u8; 65535];
+        let mut out = [0u8; 65535];
+        size_cases(&mut data, &mut out);
+    }
+}
+
+fn size_cases(data: &mut [u8], out: &mut [u8]) uses io {
+    let lengths = [0usize, 1, 63, 64, 65, 65534, 65535, 65536];
+    let mut at: usize = 0;
+    while at < data.len() decreases data.len() - at {
+        data[at] = 88;
+        at += 1;
+    }
+    let mut i: usize = 0;
+    while i < lengths.len() decreases lengths.len() - i {
+        let got = http_field::normalize_name(&data, 0, lengths[i], &mut out);
+        let size: usize = match got { Some(v) => v, None => 0 };
+        let mut sum: u64 = 0;
+        let mut j: usize = 0;
+        while j < size decreases size - j {
+            sum += out[j] as u64;
+            j += 1;
+        }
+        print_uint(sum); println();
+        i += 1;
+    }
+}

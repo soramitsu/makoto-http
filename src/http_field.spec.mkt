@@ -1,0 +1,9 @@
+/// HeaderValue accepts obs-text in its byte representation. Its text accessor accepts
+/// visible ASCII (including space) and horizontal tab.
+pub enum ValueKind { Invalid, Text, Opaque }
+/// Return the canonical lower-case header name byte or None for a forbidden byte.
+pub fn name_byte(b: u8) -> Option<u8>;
+/// Normalize a complete header name into caller-owned storage. Failure leaves the output intact.
+pub fn normalize_name(data: &[u8], start: usize, end: usize, out: &mut [u8]) -> Option<usize>;
+/// Classify an exact candidate header value without changing its bytes.
+pub fn value(data: &[u8], start: usize, end: usize) -> ValueKind;

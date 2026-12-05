@@ -1,0 +1,10 @@
+[package]
+name = "http-types-reference"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+http = "=1.5.0"
+
+[workspace]
